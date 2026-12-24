@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#1456c4">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Geometric Network Generator</title>
+<meta name="claude:search" content="Geometric Network Generator: a three-tab browser tool for a water network GIS workflow. One tab builds an ArcGIS launcher script from the toolbox, one loads QC findings CSV files, previews the points and exports zipped point shapefiles, and one builds a script that copies meter installation dates onto lateral lines. Has a dark landing page with a sign-in button. Also known as a CSV to shapefile converter or QC findings exporter.">
+<meta name="description" content="Three tabs. Meter dates: builds a script that copies meter installation dates onto lateral lines. Two other tabs. Toolbox runner: reads the Water_Networking_Manager Python toolbox (.pyt) and builds a ready-to-run ArcGIS launcher script for a file geodatabase. Network findings: a browser tool that loads the findings CSV exported by a water geometric network QC toolbox (disconnected junctions, dangling ends, rule violations), previews the points on a plot, filters by finding type and severity, and downloads them as zipped point shapefiles with a UTM projection file. Also known as an error extractor, CSV to shapefile converter or QC findings exporter.">
+<style>
+:root{--bg:#f5f7fb;--panel:#fff;--fg:#14213d;--mut:#5b6b85;--card:#fff;--soft:#eef2f9;--line:#dbe3f0;--acc:#2563eb;--acc2:#06b6d4;--accfg:#fff;--bad:#c0392b;--warn:#b45309;--ok:#15803d;--shadow:0 1px 2px rgba(20,33,61,.06),0 8px 24px rgba(20,33,61,.07);--code:#0f172a;--codefg:#e2e8f0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1220;--panel:#111a2e;--fg:#e6ecf7;--mut:#93a4c0;--card:#111a2e;--soft:#16213a;--line:#25324d;--acc:#5aa9ff;--acc2:#22d3ee;--accfg:#06111f;--bad:#ff7b72;--warn:#fbbf24;--ok:#4ade80;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);--code:#070d1a;--codefg:#d5e0f2}}
+:root[data-theme="dark"]{--bg:#0b1220;--panel:#111a2e;--fg:#e6ecf7;--mut:#93a4c0;--card:#111a2e;--soft:#16213a;--line:#25324d;--acc:#5aa9ff;--acc2:#22d3ee;--accfg:#06111f;--bad:#ff7b72;--warn:#fbbf24;--ok:#4ade80;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);--code:#070d1a;--codefg:#d5e0f2}
+html{background:var(--bg);scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
+*{box-sizing:border-box}
+body{margin:0;color:var(--fg);font:15px/1.55 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background-color:var(--bg);background-image:radial-gradient(1100px 420px at 85% -120px,rgba(6,182,212,.18),transparent 70%),radial-gradient(900px 380px at -5% -100px,rgba(37,99,235,.18),transparent 70%);background-repeat:no-repeat;min-height:100vh}
+main{max-width:980px;margin:0 auto;padding:22px 16px 56px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+.hero{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;padding:26px 28px;margin:0 0 18px;border-radius:20px;color:#fff;background:linear-gradient(125deg,#0b2a6b 0%,#1456c4 55%,#0aa3c2 100%);box-shadow:var(--shadow);position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 1px 1px,rgba(255,255,255,.16) 1px,transparent 1.5px) 0 0/18px 18px;mask-image:linear-gradient(90deg,transparent 35%,#000);-webkit-mask-image:linear-gradient(90deg,transparent 35%,#000);pointer-events:none}
+.hero>*{position:relative;z-index:1}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-bottom:6px}
+h1{font-size:30px;line-height:1.15;margin:0 0 8px;font-weight:700;letter-spacing:-.01em}
+.tag{margin:0;max-width:60ch;opacity:.92}
+.ghost{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:7px 14px;cursor:pointer;font-weight:600;white-space:nowrap;backdrop-filter:blur(4px)}
+.ghost:hover{background:rgba(255,255,255,.28)}
+h2{font-size:16px;margin:26px 0 10px;display:flex;align-items:center;gap:10px}
+#tab-t,#tab-m,#main{counter-reset:step}
+#tab-t h2,#tab-m h2,#main h2{counter-increment:step}
+#tab-t h2::before,#tab-m h2::before,#main h2::before{content:counter(step);display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:700;color:var(--accfg);background:linear-gradient(135deg,var(--acc),var(--acc2))}
+p.sub{color:var(--mut);margin:0 0 16px}
+.tabs{display:flex;gap:6px;margin:0 0 20px;padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:var(--shadow);overflow-x:auto}
+.tab{flex:1 1 auto;white-space:nowrap;background:none;border:0;border-radius:11px;padding:10px 16px;cursor:pointer;font:inherit;font-weight:600;color:var(--mut);transition:background .18s,color .18s,transform .18s}
+.tab:hover{color:var(--fg);background:var(--soft)}
+.tab[aria-selected=true]{color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 4px 14px rgba(37,99,235,.35)}
+#tab-t:not([hidden]),#tab-f:not([hidden]),#tab-m:not([hidden]){animation:rise .35s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
+#drop,#pdrop{border:2px dashed var(--line);border-radius:16px;padding:30px;text-align:center;cursor:pointer;color:var(--mut);background:var(--panel);transition:border-color .2s,box-shadow .2s,transform .2s}
+#drop:hover,#pdrop:hover,#drop.on{border-color:var(--acc);color:var(--fg);box-shadow:0 0 0 4px rgba(37,99,235,.12);transform:translateY(-1px)}
+#pdrop{padding:18px}
+button,select,input{font:inherit;color:inherit}
+button.p{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border:0;border-radius:10px;padding:10px 18px;cursor:pointer;font-weight:600;box-shadow:0 4px 14px rgba(37,99,235,.28);transition:transform .15s,box-shadow .15s,opacity .15s}
+button.p:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 8px 20px rgba(37,99,235,.34)}
+button.p:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 12px;cursor:pointer;font-size:13px;user-select:none;transition:all .15s}
+.chip:hover{border-color:var(--acc)}
+.chip.off{opacity:.38}.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{padding:10px 12px;border-radius:12px;background:var(--soft)}
+.stat b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums;background:linear-gradient(135deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat span{color:var(--mut);font-size:12px}
+svg{width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:block}
+.tw{overflow:auto;max-height:460px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--soft);position:sticky;top:0;white-space:nowrap;font-weight:600;user-select:none}
+tbody tr:nth-child(even){background:color-mix(in srgb,var(--soft) 55%,transparent)}
+tbody tr:hover{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.mut{color:var(--mut);font-size:13px}.err{color:var(--bad)}.warn{color:var(--warn)}.cap{margin-top:4px}
+input[type=text],input[type=number],select{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 11px;transition:border-color .15s,box-shadow .15s}
+input[type=text]:hover,input[type=number]:hover,select:hover{border-color:color-mix(in srgb,var(--acc) 55%,var(--line))}
+input[type=text]:focus,input[type=number]:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(37,99,235,.18);outline:none}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+label.f{display:block;font-size:12.5px;font-weight:600;color:var(--mut)}
+label.f input,label.f select{margin-top:4px;font-weight:400;color:var(--fg)}
+textarea{width:100%;min-height:280px;font:12.5px/1.5 ui-monospace,Consolas,"Cascadia Code",monospace;background:var(--code);color:var(--codefg);border:1px solid var(--line);border-radius:12px;padding:14px;resize:vertical}
+.tl label{display:flex;gap:10px;align-items:flex-start;padding:7px 4px;font-size:14px;border-radius:8px}
+.tl label:hover{background:var(--soft)}
+code{background:var(--soft);border-radius:6px;padding:1px 6px;font-size:12.5px}
+.foot{margin-top:36px;text-align:center;color:var(--mut);font-size:12.5px}
+.foot a{color:var(--acc)}
+#toasts{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;z-index:50;max-width:min(380px,calc(100vw - 32px))}
+.toast{background:var(--code);color:var(--codefg);border-left:4px solid var(--ok);border-radius:10px;padding:10px 14px;box-shadow:var(--shadow);font-size:13.5px;opacity:0;transform:translateY(10px);transition:opacity .25s,transform .25s}
+.toast.bad{border-color:var(--bad)}.toast.in{opacity:1;transform:none}
+@media (max-width:640px){.hero{flex-direction:column;padding:20px}h1{font-size:24px}.tab{padding:9px 12px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* ===== Landing / sign-in hero (pattern from the Pipeline Profile DXF Generator page) ===== */
+.hero{display:block;position:relative;padding:30px 34px 28px;border-radius:22px;color:#fff;background:linear-gradient(135deg,#0a2a47 0%,#0b3a58 55%,#0d4d6b 100%);box-shadow:var(--shadow);overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-radial-gradient(circle at 88% 62%,transparent 0 46px,rgba(125,211,252,.07) 47px 48px)}
+.hero::after{display:none}
+.hero>*{position:relative;z-index:1}
+.topbtns{position:absolute;top:16px;right:16px;display:flex;gap:8px;z-index:2}
+.brand{display:flex;align-items:center;gap:10px;color:#22d3ee;font-weight:700;font-size:14px;letter-spacing:.01em}
+.brandname{color:#2ee6f5}
+svg.logo{width:30px;height:30px;flex:none;display:block;background:none;border:0;border-radius:0;color:#22d3ee}
+.hero h1{font-size:clamp(28px,5.4vw,46px);line-height:1.1;margin:14px 0 14px;font-weight:800;letter-spacing:-.015em;max-width:15ch}
+.lead{max-width:60ch;margin:0 0 20px;color:#d6e4f2;font-size:15.5px}
+.signin{display:inline-flex;align-items:center;gap:8px;background:linear-gradient(180deg,#ffb84d,#f5a02a);color:#1b2330;border:0;border-radius:999px;padding:13px 26px;font-weight:700;font-size:16px;cursor:pointer;box-shadow:0 10px 28px rgba(245,160,42,.38);transition:transform .15s,box-shadow .15s}
+.signin:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(245,160,42,.5)}
+.signin.small{padding:9px 20px;font-size:14px}
+.adminnote{margin:12px 0 18px;color:#f2d28f;font-size:13.5px}
+.pills{display:flex;flex-wrap:wrap;gap:10px}
+.pills span{border:1px solid rgba(147,197,253,.4);border-radius:999px;padding:8px 16px;font-size:13.5px;color:#cfe3f7;background:rgba(10,42,71,.45)}
+#signin{margin:0 0 6px;max-width:360px;padding:14px 16px;border:1px solid rgba(147,197,253,.35);border-radius:14px;background:rgba(5,22,38,.55)}
+#signin .mut2{margin:0 0 8px;font-weight:700;color:#fff}
+.f2{display:block;font-size:12.5px;color:#b9d2ea;margin-bottom:10px}
+.f2 input{width:100%;margin-top:4px;background:#07192b;color:#fff;border:1px solid #2a4a68;border-radius:10px;padding:9px 11px}
+.f2 input:focus{border-color:#22d3ee;box-shadow:0 0 0 3px rgba(34,211,238,.2);outline:none}
+.si-msg{min-height:1.2em;margin:8px 0 0;font-size:13px;color:#ffb4a8}
+.hero.compact{padding:18px 26px 16px}
+.hero.compact .landing{display:none}
+.hero.compact h1{font-size:26px;margin:6px 0 0;max-width:none}
+.hero.compact .brand{font-size:13px}
+.ghost[hidden],.landing [hidden]{display:none!important}
+@media (max-width:640px){.hero{padding:24px 18px 22px}.topbtns{top:12px;right:12px}.hero h1{margin-top:26px}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header class="hero" id="hero">
+  <div class="topbtns"><button class="ghost" id="theme" type="button" aria-label="Switch colour theme">🌙 Dark</button><button class="ghost" id="signout" type="button" hidden>Sign out</button></div>
+  <div class="brand"><svg class="logo" viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 2.5C16 2.5 5.5 14 5.5 20a10.5 10.5 0 0 0 21 0C26.5 14 16 2.5 16 2.5z"/><path d="M16 12.5 11.5 21M16 12.5 20.5 21M11.5 21h9"/><circle cx="16" cy="12.5" r="2" fill="currentColor"/><circle cx="11.5" cy="21" r="2" fill="currentColor"/><circle cx="20.5" cy="21" r="2" fill="currentColor"/></svg><span class="brandname">Water Network</span></div>
+  <h1>Geometric Network Generator</h1>
+  <div class="landing">
+    <p class="lead">Build launchers for the ArcGIS toolbox, turn QC findings into shapefiles, and carry meter installation dates down each lateral branch.</p>
+    <button class="signin" id="signbtn" type="button">Sign in <span aria-hidden="true">→</span></button>
+    <form id="signin" hidden autocomplete="off">
+      <p class="mut2" id="si_title">Admin sign-in</p>
+      <label class="f2">Admin name<input type="text" id="si_name" value="ISTIYAQUE" autocomplete="username" spellcheck="false"></label>
+      <label class="f2">Password<input type="password" id="si_pw" autocomplete="current-password" minlength="1"></label>
+      <label class="f2" id="si_l2" hidden>Repeat password<input type="password" id="si_pw2" autocomplete="new-password"></label>
+      <div class="row"><button class="signin small" type="submit" id="si_go">Sign in</button><button class="ghost" type="button" id="si_cancel">Cancel</button></div>
+      <p class="si-msg" id="si_msg" role="status"></p>
+    </form>
+    <p class="adminnote">Admin sign-in is required to open the full page.</p>
+    <div class="pills"><span>Runs in your browser</span><span>Dry run before any edit</span><span>CSV in, shapefile or script out</span></div>
+  </div>
+</header>
+<div id="app" hidden>
+<div class="tabs" role="tablist">
+  <button class="tab" role="tab" id="t1" aria-selected="true">1 · Toolbox runner (.pyt)</button>
+  <button class="tab" role="tab" id="t2" aria-selected="false">2 · Network findings</button>
+  <button class="tab" role="tab" id="t3" aria-selected="false">3 · Meter dates → laterals</button>
+</div>
+
+<div id="tab-t">
+  <p class="sub" hidden>ArcPy only runs inside ArcGIS Desktop, so a web page cannot execute the toolbox itself. This tab reads your .pyt, fills in the parameters and writes a launcher script. Run that script with ArcGIS’s Python, then bring the CSV it produces to tab 2.</p>
+  <div id="pdrop" class="card" tabindex="0" role="button" style="text-align:center;cursor:pointer">
+    <strong>Choose Water_Networking_Manager.pyt</strong> <span class="mut">(optional, used to check version and tool names)</span>
+    <input id="pfile" type="file" hidden>
+  </div>
+  <p id="pinfo" class="mut" role="status"></p>
+  <h2>Parameters</h2>
+  <div class="g2">
+    <label class="f">Toolbox path on your PC<input type="text" id="p_tbx" value="C:\GIS_Tools\Water_Networking_Manager.pyt"></label>
+    <label class="f">File geodatabase (.gdb)<input type="text" id="p_gdb" placeholder="C:\OXY GIS\...\DMAAWA-011212026.gdb (use a local copy)"></label>
+    <label class="f">Network profile<select id="p_prof"><option>NAMA_11 (existing feature classes)</option><option>DMA_9 (new empty feature classes)</option></select></label>
+    <label class="f">Feature dataset (blank = auto-detect)<input type="text" id="p_ds" placeholder="NAMA_Water"></label>
+    <label class="f">Geometric network name<input type="text" id="p_net" value="NAMA_Water_Net"></label>
+    <label class="f">Output folder for reports (blank = next to the .gdb)<input type="text" id="p_out" placeholder="C:\OXY GIS\...\OUTPUT"></label>
+    <label class="f">Coincidence tolerance<input type="number" id="p_tol" value="0.001" step="any"></label>
+    <label class="f">Search distance for proposed fixes<input type="number" id="p_sea" value="1" step="any"></label>
+    <label class="f">Z snap tolerance (blank = XY only, recommended)<input type="number" id="p_z" value="" step="any" placeholder="blank = XY only"></label>
+  </div>
+  <p class="mut" hidden>Why Z is blank by default: a first build of NAMA_Water_Net with Z tolerance 0.001 rejected about 230 junctions (every hydrant included) that touch their edges in X and Y but differ in elevation. Fill the Z box only if you really want elevation used for connectivity. Keep the tolerance at 0.001 (the dataset XY tolerance): a larger value hides gaps that will not connect in the network. The .gdb must sit in a normal folder, never inside another .gdb.</p>
+  <h2>Steps to include</h2>
+  <div class="card tl" id="steps"></div>
+  <p class="mut" hidden>Tools 7, 8, 10 and 11 can edit or delete data or need extra inputs, so they are not scripted here; run them from ArcMap. Tool 12 is scripted in PREVIEW mode only (it writes a plan CSV and changes nothing); run APPLY from ArcMap after you have reviewed the plan.</p>
+  <label class="chip" style="margin-top:8px"><input type="checkbox" id="p_bak" checked> copy the whole .gdb to a _BACKUP folder before running</label>
+  <h2>Launcher script <span class="mut">(Python 2.7 · ArcGIS Desktop 10.8)</span></h2>
+  <p id="gerr" class="err" role="status"></p>
+  <textarea id="gout" readonly spellcheck="false"></textarea>
+  <div class="row" style="margin-top:8px">
+    <button class="p" id="gcopy">Copy script</button>
+    <button class="p" id="gdl">Download (.zip)</button>
+    <span class="mut" id="gmsg" role="status"></span>
+  </div>
+  <p class="mut">Run it with <code>C:\Python27\ArcGIS10.8\python.exe run_gn_manager.py</code>. Not yet run against a real geodatabase.</p>
+</div>
+
+<div id="tab-m" hidden>
+  <p class="sub" hidden>Copies meter installation dates onto the lateral lines. In <b>chain</b> mode (the default) the date travels from each meter through the connected laterals to the last lateral that touches the main. This page cannot edit a geodatabase, so it writes a script for ArcGIS’s Python. It starts as a <b>dry run</b>: nothing is edited and a plan CSV shows every change before you apply it.</p>
+  <h2>Where things are</h2>
+  <div class="g2">
+    <label class="f">File geodatabase (.gdb)<input type="text" id="m_gdb" placeholder="C:\OXY GIS\...\file.gdb"></label>
+    <label class="f">Feature dataset (blank = find it)<input type="text" id="m_ds" placeholder="NAMA_Water"></label>
+    <label class="f">Lateral lines class<input type="text" id="m_lat" value="Laterals"></label>
+    <label class="f">Meter points class<input type="text" id="m_met" value="Meter"></label>
+    <label class="f">Date field on the laterals (Date or Text)<input type="text" id="m_ldf" value="INSTALL_DATE"></label>
+    <label class="f">Date field on the meters (blank = use a CSV)<input type="text" id="m_mdf" value="INSTALL_DATE"></label>
+  </div>
+  <h2>How a lateral finds its meter</h2>
+  <div class="card tl">
+    <label><input type="radio" name="m_how" id="m_chain" checked> <span><b>Chain to the main:</b> each meter’s date flows from its short lateral into the lateral line it joins, and on, until the last lateral that touches the main, which receives the oldest (or newest) date of all meters upstream</span></label>
+    <label><input type="radio" name="m_how" id="m_loc"> <span>By location: a meter point touches either end of the lateral (within the distance below)</span></label>
+    <label><input type="radio" name="m_how" id="m_key"> <span>By ID: the lateral has a field holding its meter’s ID</span></label>
+  </div>
+  <div class="g2" style="margin-top:10px">
+    <label class="f">Distance for “touches” (map units)<input type="number" id="m_tol" value="0.01" step="any"></label>
+    <label class="f">Meter ID field on the meters (needed for ID or CSV)<input type="text" id="m_mkf" placeholder="METER_NO"></label>
+    <label class="f">Meter ID field on the laterals (ID matching only)<input type="text" id="m_lkf" placeholder="METER_NO"></label>
+    <label class="f">Dates CSV path (optional)<input type="text" id="m_csv" placeholder="C:\...\meter_dates.csv"></label>
+    <label class="f">CSV column with the meter ID<input type="text" id="m_ckc" value="METER_ID"></label>
+    <label class="f">CSV column with the date<input type="text" id="m_cdc" value="DATE"></label>
+    <label class="f">Main lines class (chain mode)<input type="text" id="m_mains" value="Mains"></label>
+    <label class="f">Where branches meet, keep the<select id="m_pick"><option>OLDEST</option><option>NEWEST</option></select> date</label>
+    <label class="f">Write dates to<select id="m_wt"><option value="ALL">every lateral in the chain</option><option value="LAST_ONLY">only the last lateral (touching the main)</option></select></label>
+    <label class="f">Output folder (blank = next to the .gdb)<input type="text" id="m_out"></label>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <label class="chip"><input type="checkbox" id="m_ow" checked> replace dates that are already filled</label>
+    <label class="chip"><input type="checkbox" id="m_ul" checked> chain: also count the dates already on the laterals (oldest wins)</label>
+    <label class="chip"><input type="checkbox" id="m_bk" checked> backup copy of the .gdb before applying</label>
+    <label class="f" style="margin:0">Mode <select id="m_mode"><option>DRY_RUN</option><option>APPLY</option></select></label>
+    <label class="chip" id="m_okl" hidden><input type="checkbox" id="m_ok"> I read the dry-run plan</label>
+  </div>
+  <p id="m_err" class="err" role="status"></p>
+  <textarea id="m_out_t" readonly spellcheck="false"></textarea>
+  <div class="row" style="margin-top:8px"><button class="p" id="m_copy">Copy script</button><button class="p" id="m_dl">Download (.zip)</button><span class="mut" id="m_msg" role="status"></span></div>
+  <p class="mut">Run it with <code>C:\Python27\ArcGIS10.8\python.exe update_lateral_dates.py</code>. Laterals not connected to a main, with no meter upstream, or that already hold a date are listed in the plan CSV and left unchanged unless you tick replace. Not yet run against a real geodatabase.</p>
+</div>
+
+<div id="tab-f" hidden>
+<p class="sub" hidden>Load the findings CSV from the toolbox (Tool 6, 7 or 9, or the Tool 12 plan CSV), review the points, and download them as zipped point shapefiles. Everything runs in your browser; the file is not uploaded anywhere.</p>
+
+<div id="drop" tabindex="0" role="button" aria-label="Choose findings CSV">
+  <strong>Drop the findings CSV here</strong> or click to choose<br>
+  <span class="mut">e.g. Disconnected_…csv, Verify_…csv or AutoFix_Plan_…csv · needs CHECK (or ACTION), X and Y (or OLD_X, OLD_Y) columns</span>
+  <input id="file" type="file" accept=".csv,text/csv" hidden>
+</div>
+<p id="msg" class="mut" role="status"></p>
+
+<section id="main" hidden>
+  <div class="stats card" id="stats"></div>
+
+  <h2>Finding types <span class="mut">(click to include or exclude)</span></h2>
+  <div class="row" id="chips"></div>
+  <h2>Severity</h2>
+  <div class="row" id="sevs"></div>
+  <h2>Krooki boundary <span class="mut">(KROOKI column from toolbox v1.5.1 or later: "Points are inside boundaries", or blank when outside)</span></h2>
+  <div class="row"><select id="kf" aria-label="Filter by Krooki boundary"><option value="">All boundaries</option></select><span class="mut" id="kinfo"></span></div>
+
+  <h2>Preview <span class="mut" id="ext"></span></h2>
+  <svg id="plot" viewBox="0 0 640 400" role="img" aria-label="Plot of finding locations"></svg>
+
+  <h2>Export</h2>
+  <div class="card row">
+    <label>Projection
+      <select id="zone"><option value="39">WGS 1984 UTM 39N</option><option value="40" selected>WGS 1984 UTM 40N (EPSG:32640)</option><option value="41">WGS 1984 UTM 41N</option></select>
+    </label>
+    <label class="chip"><input type="checkbox" id="split" checked> one shapefile per finding type</label>
+    <button class="p" id="dl" disabled>Download shapefiles (.zip)</button>
+  </div>
+  <p class="mut" id="dlmsg" role="status"></p>
+  <textarea id="b64out" hidden readonly spellcheck="false" style="min-height:140px" aria-label="Shapefile zip as text"></textarea>
+  <p class="mut">Fields: CHK_TYPE, SEVERITY, FEAT_CLASS, SRC_OID, DETAIL, PROP_ACT, NEW_X, NEW_Y (0 when there is no proposal), APPROVED. This page cannot open a .gdb; it works on the CSV the toolbox writes.</p>
+
+  <h2>Findings <span class="mut" id="tcount"></span></h2>
+  <div class="row" style="margin:0 0 8px"><input type="text" id="tsearch" placeholder="Search the table…  (click a column heading to sort)" aria-label="Search findings"></div>
+  <div class="tw"><table><thead><tr><th>Type</th><th>Sev.</th><th>Class</th><th>OID</th><th>X</th><th>Y</th><th>Krooki</th><th>Detail</th></tr></thead><tbody id="tb"></tbody></table></div>
+</section>
+</div>
+</div>
+<footer class="foot">Runs entirely in your browser · nothing is uploaded · <a href="#" id="resetform">clear saved fields</a></footer>
+</main>
+<script>
+/* ===== PURE (tested) ===== */
+const enc = new TextEncoder();
+const ALIAS = {check:['CHECK','CATEGORY','ACTION'],sev:['SEVERITY','STATUS'],cls:['FEATURE_CLASS','FEATURECLASS'],oid:['OBJECTID','OID'],x:['X','OLD_X'],y:['Y','OLD_Y'],detail:['DETAIL'],act:['PROPOSED_ACTION','ACTION'],nx:['NEW_X'],ny:['NEW_Y'],appr:['APPROVED','APPROVE'],kro:['KROOKI']};
+function parseCSV(t){
+  if(t.charCodeAt(0)===0xFEFF) t=t.slice(1);
+  const rows=[]; let r=[],f='',q=false;
+  for(let i=0;i<t.length;i++){
+    const c=t[i];
+    if(q){ if(c==='"'){ if(t[i+1]==='"'){f+='"';i++;} else q=false; } else f+=c; }
+    else if(c==='"') q=true;
+    else if(c===','){ r.push(f); f=''; }
+    else if(c==='\n'||c==='\r'){ if(c==='\r'&&t[i+1]==='\n') i++; r.push(f); f=''; rows.push(r); r=[]; }
+    else f+=c;
+  }
+  if(f!==''||r.length){ r.push(f); rows.push(r); }
+  return rows.filter(x=>x.some(v=>v.trim()!==''));
+}
+function toRecords(rows){
+  const h=rows[0].map(s=>s.trim().toUpperCase()), idx={};
+  for(const k in ALIAS) idx[k]=h.findIndex(n=>ALIAS[k].includes(n));
+  if(idx.x<0||idx.y<0||idx.check<0) throw new Error('This CSV needs CHECK (or Category), X and Y columns.');
+  return rows.slice(1).map(r=>{
+    const g=k=>idx[k]>=0?(r[idx[k]]||'').trim():'';
+    return {check:g('check')||'UNKNOWN',sev:g('sev'),cls:g('cls'),oid:parseInt(g('oid'),10)||0,x:parseFloat(g('x')),y:parseFloat(g('y')),detail:g('detail'),act:g('act'),nx:parseFloat(g('nx'))||0,ny:parseFloat(g('ny'))||0,appr:g('appr'),kro:g('kro')};
+  });
+}
+const FLD=[['CHK_TYPE','C',40,0],['SEVERITY','C',10,0],['FEAT_CLASS','C',40,0],['SRC_OID','N',10,0],['DETAIL','C',254,0],['PROP_ACT','C',20,0],['NEW_X','N',20,6],['NEW_Y','N',20,6],['APPROVED','C',5,0],['KROOKI','C',60,0]];
+function kroFlag(v){ v=(v||'').trim(); return (v&&v!=='(outside all boundaries)')?'Points are inside boundaries':''; }
+function buildDbf(recs){
+  const hl=33+32*FLD.length, rl=1+FLD.reduce((a,f)=>a+f[2],0);
+  const out=new Uint8Array(hl+rl*recs.length+1), dv=new DataView(out.buffer), d=new Date();
+  out[0]=3; out[1]=d.getFullYear()-1900; out[2]=d.getMonth()+1; out[3]=d.getDate();
+  dv.setUint32(4,recs.length,true); dv.setUint16(8,hl,true); dv.setUint16(10,rl,true);
+  FLD.forEach((f,i)=>{const o=32+32*i; out.set(enc.encode(f[0]),o); out[o+11]=f[1].charCodeAt(0); out[o+16]=f[2]; out[o+17]=f[3];});
+  out[hl-1]=13; let p=hl;
+  for(const r of recs){
+    out[p++]=32;
+    const v=[r.check,r.sev,r.cls,r.oid,r.detail,r.act,r.nx,r.ny,r.appr,kroFlag(r.kro)];
+    FLD.forEach((f,i)=>{
+      let b;
+      if(f[1]==='N'){ let s=Number(v[i]).toFixed(f[3]); if(s.length>f[2]) s=s.slice(0,f[2]); b=enc.encode(s.padStart(f[2],' ')); }
+      else b=enc.encode(String(v[i])).slice(0,f[2]);
+      out.fill(32,p,p+f[2]); out.set(b,p); p+=f[2];
+    });
+  }
+  out[p]=26; return out;
+}
+function buildShp(recs){
+  const n=recs.length, shp=new Uint8Array(100+28*n), shx=new Uint8Array(100+8*n);
+  const a=new DataView(shp.buffer), b=new DataView(shx.buffer);
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  recs.forEach((r,i)=>{
+    x0=Math.min(x0,r.x); y0=Math.min(y0,r.y); x1=Math.max(x1,r.x); y1=Math.max(y1,r.y);
+    const o=100+28*i; a.setInt32(o,i+1,false); a.setInt32(o+4,10,false); a.setInt32(o+8,1,true); a.setFloat64(o+12,r.x,true); a.setFloat64(o+20,r.y,true);
+    const q=100+8*i; b.setInt32(q,o/2,false); b.setInt32(q+4,10,false);
+  });
+  [[a,shp.length],[b,shx.length]].forEach(([dv,len])=>{
+    dv.setInt32(0,9994,false); dv.setInt32(24,len/2,false); dv.setInt32(28,1000,true); dv.setInt32(32,1,true);
+    [x0,y0,x1,y1].forEach((v,i)=>dv.setFloat64(36+8*i,v,true));
+  });
+  return [shp,shx];
+}
+function prj(zone){
+  return 'PROJCS["WGS_1984_UTM_Zone_'+zone+'N",GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]],PROJECTION["Transverse_Mercator"],PARAMETER["False_Easting",500000.0],PARAMETER["False_Northing",0.0],PARAMETER["Central_Meridian",'+(zone*6-183)+'.0],PARAMETER["Scale_Factor",0.9996],PARAMETER["Latitude_Of_Origin",0.0],UNIT["Meter",1.0]]';
+}
+const CT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t.push(c>>>0);}return t;})();
+function crc(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CT[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function zip(files){
+  const parts=[],cd=[]; let off=0; const dt=new Date();
+  const time=(dt.getHours()<<11)|(dt.getMinutes()<<5)|(dt.getSeconds()>>1), date=((dt.getFullYear()-1980)<<9)|((dt.getMonth()+1)<<5)|dt.getDate();
+  for(const f of files){
+    const nm=enc.encode(f.name), c=crc(f.data), s=f.data.length;
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(10,time,true); h.setUint16(12,date,true);
+    h.setUint32(14,c,true); h.setUint32(18,s,true); h.setUint32(22,s,true); h.setUint16(26,nm.length,true);
+    parts.push(new Uint8Array(h.buffer),nm,f.data);
+    const e=new DataView(new ArrayBuffer(46));
+    e.setUint32(0,0x02014b50,true); e.setUint16(4,20,true); e.setUint16(6,20,true); e.setUint16(12,time,true); e.setUint16(14,date,true);
+    e.setUint32(16,c,true); e.setUint32(20,s,true); e.setUint32(24,s,true); e.setUint16(28,nm.length,true); e.setUint32(42,off,true);
+    cd.push(new Uint8Array(e.buffer),nm); off+=30+nm.length+s;
+  }
+  let cs=0; cd.forEach(p=>cs+=p.length);
+  const z=new DataView(new ArrayBuffer(22));
+  z.setUint32(0,0x06054b50,true); z.setUint16(8,files.length,true); z.setUint16(10,files.length,true); z.setUint32(12,cs,true); z.setUint32(16,off,true);
+  return new Blob([...parts,...cd,new Uint8Array(z.buffer)],{type:'application/zip'});
+}
+function safe(s){ s=s.replace(/[^A-Za-z0-9_]/g,'_'); return (/^[A-Za-z]/.test(s)?s:'E_'+s).slice(0,60); }
+function shapeFiles(base,recs,zone){
+  const [shp,shx]=buildShp(recs);
+  return [{name:base+'.shp',data:shp},{name:base+'.shx',data:shx},{name:base+'.dbf',data:buildDbf(recs)},{name:base+'.prj',data:enc.encode(prj(zone))},{name:base+'.cpg',data:enc.encode('UTF-8')}];
+}
+/* ===== END PURE ===== */
+
+const $=s=>document.querySelector(s), NS='http://www.w3.org/2000/svg';
+const PAL=['#e6194b','#3b82f6','#f59e0b','#10b981','#8b5cf6','#ec4899','#14b8a6','#a16207','#64748b'];
+let all=[],skipped=0,stem='findings',dl=null,onC=new Set(),onS=new Set(),checks=[],sevs=[];
+const col=c=>PAL[checks.indexOf(c)%PAL.length];
+const vis=()=>{const k=$('#kf').value; return all.filter(r=>onC.has(r.check)&&onS.has(r.sev)&&(!k||(k==='__none__'?!(r.kro||''):(r.kro||'').split('; ').includes(k))));};
+
+function chip(host,label,color,set,key,count){
+  const el=document.createElement('span'); el.className='chip'; el.tabIndex=0;
+  if(color){const d=document.createElement('i'); d.className='dot'; d.style.background=color; el.appendChild(d);}
+  el.appendChild(document.createTextNode(label+' ('+count+')'));
+  const tg=()=>{ set.has(key)?set.delete(key):set.add(key); el.classList.toggle('off',!set.has(key)); render(); };
+  el.onclick=tg; el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg();}};
+  host.appendChild(el);
+}
+function load(text,name){
+  const m=$('#msg'); m.className='mut';
+  try{
+    const rows=parseCSV(text); if(rows.length<2) throw new Error('No data rows found.');
+    const recs=toRecords(rows);
+    all=recs.filter(r=>isFinite(r.x)&&isFinite(r.y)); skipped=recs.length-all.length;
+    if(!all.length) throw new Error('No rows with valid X and Y.');
+    stem=name.replace(/\.[^.]+$/,'');
+    checks=[...new Set(all.map(r=>r.check))].sort(); sevs=[...new Set(all.map(r=>r.sev))].sort();
+    onC=new Set(checks); onS=new Set(sevs);
+    $('#chips').textContent=''; $('#sevs').textContent='';
+    checks.forEach(c=>chip($('#chips'),c,col(c),onC,c,all.filter(r=>r.check===c).length));
+    sevs.forEach(s=>chip($('#sevs'),s||'(none)',null,onS,s,all.filter(r=>r.sev===s).length));
+    const kc={}; all.forEach(r=>(r.kro||'').split('; ').filter(Boolean).forEach(b=>{kc[b]=(kc[b]||0)+1;}));
+    const ks=$('#kf'); ks.textContent=''; const o0=document.createElement('option'); o0.value=''; o0.textContent='All boundaries'; ks.appendChild(o0);
+    Object.keys(kc).sort().forEach(b=>{const o=document.createElement('option'); o.value=b; o.textContent=b+' ('+kc[b]+')'; ks.appendChild(o);});
+    const nn=all.filter(r=>!(r.kro||'')).length; if(Object.keys(kc).length&&nn){ const o=document.createElement('option'); o.value='__none__'; o.textContent='No boundary / outside (blank) ('+nn+')'; ks.appendChild(o); }
+    ks.onchange=render; $('#kinfo').textContent=Object.keys(kc).length?'':'No Krooki column in this CSV - run toolbox v1.5.1 or later with tool 6, 7 or 9 on a geodatabase that has a Krooki_Boundaries polygon class.';
+    $('#main').hidden=false; m.textContent='Loaded '+name+'.'; render();
+  }catch(e){ m.className='err'; m.textContent=e.message; $('#main').hidden=true; }
+}
+function render(){
+  const v=vis();
+  const st=$('#stats'); st.textContent='';
+  [[all.length,'findings loaded'],[v.length,'selected'],[checks.length,'finding types'],[skipped,'skipped (no coordinates)']].forEach(([n,l])=>{
+    const d=document.createElement('div'); d.className='stat'; const b=document.createElement('b'); b.textContent=n; const s=document.createElement('span'); s.textContent=l; d.append(b,s); st.appendChild(d);
+  });
+  const svg=$('#plot'); svg.textContent='';
+  if(v.length){
+    let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0; v.forEach(r=>{x0=Math.min(x0,r.x);x1=Math.max(x1,r.x);y0=Math.min(y0,r.y);y1=Math.max(y1,r.y);});
+    const W=640,H=400,P=24,rx=Math.max(x1-x0,1e-6),ry=Math.max(y1-y0,1e-6),s=Math.min((W-2*P)/rx,(H-2*P)/ry),ox=P+((W-2*P)-rx*s)/2,oy=P+((H-2*P)-ry*s)/2;
+    v.forEach(r=>{
+      const c=document.createElementNS(NS,'circle'); c.setAttribute('cx',(ox+(r.x-x0)*s).toFixed(1)); c.setAttribute('cy',(H-oy-(r.y-y0)*s).toFixed(1)); c.setAttribute('r','4.5'); c.setAttribute('fill',col(r.check)); c.setAttribute('fill-opacity','.75');
+      const t=document.createElementNS(NS,'title'); t.textContent=r.check+' · '+r.cls+' OID '+r.oid; c.appendChild(t); svg.appendChild(c);
+    });
+    $('#ext').textContent='E '+x0.toFixed(0)+'–'+x1.toFixed(0)+'  N '+y0.toFixed(0)+'–'+y1.toFixed(0);
+  } else $('#ext').textContent='';
+  const tb=$('#tb'); tb.textContent='';
+  v.slice(0,300).forEach(r=>{
+    const tr=document.createElement('tr');
+    [r.check,r.sev,r.cls,r.oid,r.x.toFixed(2),r.y.toFixed(2),r.kro||'',r.detail].forEach(x=>{const td=document.createElement('td'); td.textContent=x; tr.appendChild(td);});
+    tb.appendChild(tr);
+  });
+  $('#tcount').textContent=v.length>300?'(showing first 300 of '+v.length+')':'('+v.length+')';
+  $('#dl').disabled=!v.length;
+}
+async function viaText(blob,m){
+  const buf=new Uint8Array(await blob.arrayBuffer()); let bin='';
+  for(let i=0;i<buf.length;i+=8192) bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));
+  const t=$('#b64out'); t.hidden=false; t.value=btoa(bin).replace(/.{76}/g,'$&\n'); t.focus(); t.select();
+  m.className='mut';
+  m.textContent='Downloads are blocked in this view, so the zip is shown as text. Copy it (Ctrl+C), paste into Notepad, save as shp.txt, then in a Command Prompt in that folder run:  certutil -decode shp.txt shapefiles.zip';
+  try{ await navigator.clipboard.writeText(t.value); m.textContent+=' (already copied to your clipboard)'; }catch(e){}
+}
+async function doDownload(){
+  const v=vis(), zone=+$('#zone').value, out=[], m=$('#dlmsg'); m.className='mut'; m.textContent='';
+  out.push(...shapeFiles(safe('Errors_'+stem),v,zone));
+  if($('#split').checked) checks.forEach(c=>{const g=v.filter(r=>r.check===c); if(g.length) out.push(...shapeFiles(safe('Err_'+c),g,zone));});
+  if(!dl) return viaText(zip(out),m);
+  try{
+    const r=await dl.save({filename:safe(stem)+'_shapefiles.zip',data:zip(out)});
+    m.textContent=r==='saved'||(r&&r.status==='saved')?'Saved '+out.length/5+' shapefile set(s) · '+v.length+' points.':'Download requested.';
+  }catch(e){ m.className='err'; m.textContent=e&&e.code==='declined'?'Download cancelled.':'Could not save the file ('+((e&&e.code)||'error')+').'; }
+}
+const drop=$('#drop'),fi=$('#file');
+function take(f){ if(!f) return; const rd=new FileReader(); rd.onload=()=>load(String(rd.result),f.name); rd.readAsText(f,'utf-8'); }
+drop.onclick=()=>fi.click(); drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fi.click();}};
+fi.onchange=()=>take(fi.files[0]);
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('on');}; drop.ondragleave=()=>drop.classList.remove('on');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('on');take(e.dataTransfer.files[0]);};
+$('#dl').onclick=doDownload;
+
+/* ===== Toolbox runner ===== */
+const TOOLS=[
+ {id:1,cls:'CreateGeodatabaseStructure',label:'1 Create Geodatabase Structure',keys:['gdb','profile','ds','out'],write:1,note:'validates/creates the feature dataset'},
+ {id:2,cls:'CreateFeatureClasses',label:'2 Create Water Network Feature Classes',keys:['gdb','profile','ds','out'],write:1,note:'DMA_9 profile only: creates empty classes'},
+ {id:3,cls:'CreateGeometricNetworkTool',label:'3 Create Geometric Network',keys:['gdb','profile','ds','net','ztol','out'],write:1,note:'builds the network on the 11 classes, no snapping'},
+ {id:4,cls:'ConfigureConnectivityRules',label:'4 Configure Connectivity Rules (worksheet)',keys:['gdb','profile','ds','net','out'],note:'writes the rule worksheet; needs the network to exist'},
+ {id:5,cls:'AuditNetworkStructure',label:'5 Audit Network Structure',keys:['gdb','profile','ds','net','out'],on:1,note:'read-only'},
+ {id:6,cls:'FindDisconnectedFeatures',label:'6 Find Disconnected Features',keys:['gdb','profile','ds','tol','search','out'],on:1,note:'read-only; writes the findings CSV for tab 2'},
+ {id:9,cls:'ExportNetworkQCReport',label:'9 Export Network QC Report',keys:['gdb','profile','ds','net','tol','search','out'],on:1,note:'read-only'},
+ {id:12,cls:'AutoFixNetwork',label:'12 Auto-Fix Network Errors (preview, then apply)',keys:['gdb','profile','ds','tol','mode','snap_tap','snap_end','fix_taps','fix_ends','fix_splits','fix_dups','fix_vertices','rule_washout','plan','do_backup','approve','out'],note:'PREVIEW only: writes the plan CSV, changes nothing'}];
+let pyt=null;
+const MIN_VER='1.5.4';
+function verLt(a,b){ const x=a.split('.').map(Number), y=b.split('.').map(Number); for(let i=0;i<3;i++){ const p=x[i]||0,q=y[i]||0; if(p!==q) return p<q; } return false; }
+const g=id=>$('#'+id), val2=id=>g(id).value.trim();
+function buildSteps(){
+  const h=g('steps'); h.textContent='';
+  TOOLS.forEach(t=>{
+    const l=document.createElement('label'), c=document.createElement('input'); c.type='checkbox'; c.id='s'+t.id; c.checked=!!t.on; c.onchange=gen;
+    const s=document.createElement('span'); s.textContent=(pyt&&pyt.tools[t.cls]?pyt.tools[t.cls]:t.label)+' · '+t.note;
+    if(t.write) s.className='warn';
+    l.append(c,s); h.appendChild(l);
+  });
+}
+function readPyt(text){
+  const m=g('pinfo'); m.className='mut';
+  const ver=(text.match(/^VERSION = "([^"]+)"/m)||[])[1], al=(text.match(/self\.alias = "([^"]+)"/)||[])[1], tools={};
+  const re=/class (\w+)\(_Base\):[\s\S]*?self\.label = "([^"]+)"/g; let x;
+  while((x=re.exec(text))) tools[x[1]]=x[2];
+  const missing=TOOLS.filter(t=>!tools[t.cls]).map(t=>t.id);
+  if(!al||!Object.keys(tools).length){ pyt=null; m.className='err'; m.textContent='This does not look like the DMA ASNAB2 toolbox (no tools found).'; }
+  else{ pyt={version:ver,alias:al,tools}; const old=ver&&verLt(ver,MIN_VER); m.textContent='Toolbox v'+(ver||'?')+' · alias '+al+' · '+Object.keys(tools).length+' tools found'+(missing.length?' · missing: tool '+missing.join(', '):'')+(old?' · OLDER than v'+MIN_VER+': replace it with the latest .pyt (v1.5.4 snaps washout valves onto the nearest line and splits it there, writes the Krooki column as "Points are inside boundaries" or blank, leaves the Z box empty by default (XY only), checks for empty geometries before building a network, and includes the faster Tool 12, the washout-valve rule and the Tool 8 network lookup fix)':'')+'.'; if(missing.length||old) m.className='err'; }
+  buildSteps(); gen();
+}
+const raw=s=>'r"'+s.replace(/"/g,'').replace(/\\+$/,'')+'"';
+function genScript(){
+  const tbx=val2('p_tbx'), gdb=val2('p_gdb');
+  if(!/\.pyt$/i.test(tbx)) throw new Error('Toolbox path must end in .pyt.');
+  if(!/\.gdb$/i.test(gdb.replace(/[\\\/]+$/,''))) throw new Error('Enter the full path of the .gdb folder.');
+  const picked=TOOLS.filter(t=>g('s'+t.id)&&g('s'+t.id).checked);
+  if(!picked.length) throw new Error('Tick at least one step.');
+  if(picked.some(t=>t.write)&&!g('p_bak').checked) throw new Error('Steps that create things need the backup copy ticked.');
+  const alias=pyt?pyt.alias:'DMAASNAB2GN', num=id=>{const v=val2(id); if(v==='') return '"#"'; if(isNaN(+v)) throw new Error('Numbers only in tolerance fields.'); return v;};
+  const q=s=>s?'"'+s.replace(/"/g,'')+'"':'"#"';
+  const L=['# -*- coding: utf-8 -*-','# Generated '+new Date().toISOString().slice(0,16).replace('T',' ')+' by the DMA ASNAB2 network tools page.',
+   '# Run from a Command Prompt:  C:\\Python27\\ArcGIS10.8\\python.exe run_gn_manager.py','# (not by pasting into the ArcMap Python window: long output there can raise IOError 9)','import arcpy, os, time, traceback','',
+   'TBX = '+raw(tbx),'GDB = '+raw(gdb),'ALIAS = "'+alias+'"',
+   'ARGS = {','    "gdb": GDB,','    "profile": "'+g('p_prof').value+'",','    "ds": '+q(val2('p_ds'))+',','    "net": '+q(val2('p_net'))+',',
+   '    "tol": '+num('p_tol')+',','    "search": '+num('p_sea')+',','    "ztol": '+num('p_z')+',','    "mode": "PREVIEW",','    "snap_tap": '+num('p_sea')+',','    "snap_end": '+num('p_sea')+',','    "fix_taps": True,','    "fix_ends": True,','    "fix_splits": True,','    "fix_dups": True,','    "fix_vertices": True,','    "rule_washout": True,','    "plan": "#",','    "do_backup": True,','    "approve": False,','    "out": '+(val2('p_out')?raw(val2('p_out')):'"#"'),'}','',
+   'OUT = ARGS["out"]','LOGFILE = os.path.join(OUT if OUT != "#" else os.path.dirname(GDB), "launcher_log_" + time.strftime("%Y%m%d_%H%M%S") + ".txt")','',
+   'def say(msg):','    try:','        msg = msg.encode("utf-8") if isinstance(msg, unicode) else str(msg)','    except Exception:','        msg = repr(msg)','    try:','        f = open(LOGFILE, "a")','        f.write(msg + "\\n")','        f.close()','    except Exception:','        pass','    try:','        print(msg)','    except Exception:','        pass','',
+   'STEPS = ['];
+  picked.forEach(t=>L.push('    ("'+(pyt&&pyt.tools[t.cls]?pyt.tools[t.cls]:t.label)+'", "'+t.cls+'", '+JSON.stringify(t.keys)+'),'));
+  L.push(']','','def main():','    # ArcGIS cannot read or copy a .gdb that sits inside another .gdb folder','    q = os.path.dirname(GDB)','    while q and os.path.dirname(q) != q:','        if q.lower().endswith(".gdb"):','            say("STOP: " + GDB + " is INSIDE another geodatabase folder (" + q + "). In Windows Explorer cut the inner .gdb and paste it into a normal folder, then set GDB to its new path.")','            return','        q = os.path.dirname(q)','    arcpy.ImportToolbox(TBX)','    failed = []');
+  if(g('p_bak').checked) L.push('    dst = os.path.join(OUT if OUT != "#" else os.path.dirname(GDB), os.path.basename(GDB)[:-4] + "_BACKUP_" + time.strftime("%Y%m%d_%H%M%S") + ".gdb")','    say("Backup copy: " + dst)','    try:','        arcpy.Copy_management(GDB, dst)','    except Exception:','        say("WARNING: the backup copy failed: " + arcpy.GetMessages(2))','        say("Continuing with the read-only steps. Do NOT run APPLY without a backup.")');
+  L.push('    for label, cls, keys in STEPS:','        say("=== " + label)','        try:','            getattr(arcpy, cls + "_" + ALIAS)(*[ARGS[k] for k in keys])','            say(arcpy.GetMessages())',
+   '        except Exception:','            failed.append(label)','            say(traceback.format_exc())','            say(arcpy.GetMessages(2))',
+   '    say("Finished. Failed steps: " + (", ".join(failed) or "none"))','    say("Load the findings CSV from the output folder into the Network findings tab.")','',
+   'if __name__ == "__main__":','    main()');
+  return L.join('\n')+'\n';
+}
+function gen(){ const e=g('gerr'); try{ g('gout').value=genScript(); e.textContent=''; g('gcopy').disabled=g('gdl').disabled=false; }catch(x){ g('gout').value=''; e.textContent=x.message; g('gcopy').disabled=g('gdl').disabled=true; } }
+['p_tbx','p_gdb','p_prof','p_ds','p_net','p_out','p_tol','p_sea','p_z','p_bak'].forEach(i=>{g(i).oninput=gen; g(i).onchange=gen;});
+g('p_prof').onchange=()=>{ if(g('p_prof').selectedIndex===1&&g('p_net').value==='NAMA_Water_Net') g('p_net').value='DMA_ASNAB2_Water_GN'; if(g('p_prof').selectedIndex===0&&g('p_net').value==='DMA_ASNAB2_Water_GN') g('p_net').value='NAMA_Water_Net'; gen(); };
+g('gcopy').onclick=async()=>{ const m=g('gmsg'); try{ await navigator.clipboard.writeText(g('gout').value); m.textContent='Copied.'; }catch(e){ g('gout').select(); m.textContent='Press Ctrl+C to copy.'; } };
+g('gdl').onclick=async()=>{ const m=g('gmsg'); if(!dl){ m.textContent='Downloads are not available in this view; use Copy script.'; return; }
+  try{ await dl.save({filename:'run_gn_manager.zip',data:zip([{name:'run_gn_manager.py',data:enc.encode(g('gout').value)}])}); m.textContent='Saved. Unzip it next to your toolbox.'; }catch(e){ m.textContent=e&&e.code==='declined'?'Download cancelled.':'Could not save ('+((e&&e.code)||'error')+').'; } };
+const pd=g('pdrop'), pf=g('pfile');
+pd.onclick=()=>pf.click(); pd.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pf.click();}};
+pf.onchange=()=>{ const f=pf.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>readPyt(String(r.result)); r.readAsText(f,'utf-8'); };
+const MTPL = String.raw`# -*- coding: utf-8 -*-
+# Generated by the DMA ASNAB2 network tools page: copies the METER installation date onto the LATERALS lines.
+# Run:  C:\Python27\ArcGIS10.8\python.exe update_lateral_dates.py
+# 1) Leave MODE = "DRY_RUN": nothing is edited, a plan CSV is written. 2) Read it. 3) Set MODE = "APPLY" and run again.
+import arcpy, io, os, csv, sys, time, datetime
+
+GDB = __GDB__
+DATASET = __DS__                   # "" = find the dataset that holds both classes
+LATERALS = __LAT__
+METERS = __MET__
+LAT_DATE_FIELD = __LDF__           # field on the laterals that receives the date
+METER_DATE_FIELD = __MDF__         # date field on the meter points ("" = use the CSV)
+LAT_KEY_FIELD = __LKF__            # "" = match by LOCATION (a meter at either end of the lateral)
+METER_KEY_FIELD = __MKF__          # meter ID field (used with the CSV or key matching)
+DATES_CSV = __CSV__                # "" = none
+CSV_KEY_COLUMN = __CKC__
+CSV_DATE_COLUMN = __CDC__
+TOL = __TOL__                      # distance (map units) for "meter touches the lateral end"
+OVERWRITE = __OW__                 # False = only fill laterals whose date is empty
+MODE = __MODE__
+BACKUP = __BK__
+OUT = __OUT__                      # "" = folder containing the .gdb
+CHAIN = __CHAIN__                  # True = chain mode: meter -> short laterals -> ... -> last lateral touching the MAIN
+MAINS = __MAINS__                  # main lines class (chain mode)
+PICK = __PICK__                    # chain mode: "OLDEST" or "NEWEST" date wins where branches meet
+USE_LAT_DATES = __UL__              # chain mode: also count the dates ALREADY on the lateral lines (oldest wins)
+WRITE_TO = __WT__                  # chain mode: "ALL" laterals in the chain, or "LAST_ONLY" (the one touching the main)
+
+FORMATS = ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%d.%m.%Y", "%Y/%m/%d", "%d/%m/%y", "%d-%b-%Y",
+           "%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M:%S")
+
+
+def parse_date(v):
+    if v is None or v == "":
+        return None
+    if isinstance(v, datetime.datetime):
+        return v
+    if isinstance(v, datetime.date):
+        return datetime.datetime(v.year, v.month, v.day)
+    s = str(v).strip()
+    for fmt in FORMATS:
+        try:
+            return datetime.datetime.strptime(s, fmt)
+        except ValueError:
+            pass
+    try:
+        n = float(s)
+        if 20000 < n < 80000:
+            return datetime.datetime(1899, 12, 30) + datetime.timedelta(days=n)
+    except ValueError:
+        pass
+    return None
+
+
+def norm(v):
+    return None if v is None or str(v).strip() == "" else str(v).strip().upper()
+
+
+def open_csv(path, write):
+    if sys.version_info[0] < 3:
+        return open(path, "wb" if write else "rb")
+    return io.open(path, "w" if write else "r", newline="", encoding="utf-8-sig")
+
+
+def find_dataset():
+    arcpy.env.workspace = GDB
+    for d in (arcpy.ListDatasets("*", "Feature") or []):
+        if arcpy.Exists(os.path.join(GDB, d, LATERALS)) and arcpy.Exists(os.path.join(GDB, d, METERS)):
+            return d
+    raise RuntimeError("No dataset holds both %s and %s - set DATASET." % (LATERALS, METERS))
+
+
+def decide(current, new, why_in):
+    """returns (action, why) for a lateral that has a candidate date new"""
+    cur_d = parse_date(current)
+    if cur_d is not None and cur_d.date() == new.date():
+        return "SKIP", "already has this date"
+    if cur_d is not None and not OVERWRITE:
+        return "SKIP", "already has a different date (OVERWRITE is False)"
+    return "SET", why_in
+
+
+def plan_by_meter(lat, meters, grid, cs, by_key, csv_dates):
+    lflds = ["OID@", "SHAPE@", LAT_DATE_FIELD] + ([LAT_KEY_FIELD] if LAT_KEY_FIELD else [])
+    plan, counts = [], {}
+    cur = arcpy.da.SearchCursor(lat, lflds)
+    try:
+        for r in cur:
+            oid, g, current = r[0], r[1], r[2]
+            cand, why, mid, mkey = [], "", "", ""
+            if LAT_KEY_FIELD:
+                k = norm(r[3])
+                cand = [meters[i] for i in by_key.get(k, [])]
+                if not cand and k in csv_dates:
+                    cand = [(None, 0, 0, k, csv_dates[k])]
+            elif g is not None:
+                for p in (g.firstPoint, g.lastPoint):
+                    cx, cy = int(p.X // cs), int(p.Y // cs)
+                    for dx in (-1, 0, 1):
+                        for dy in (-1, 0, 1):
+                            for i in grid.get((cx + dx, cy + dy), ()):
+                                m = meters[i]
+                                if (m[1] - p.X) ** 2 + (m[2] - p.Y) ** 2 <= TOL * TOL and m not in cand:
+                                    cand.append(m)
+            else:
+                why = "lateral has no geometry"
+            dates = set(m[4].date() for m in cand if m[4])
+            new = None
+            if why:
+                action = "SKIP"
+            elif not cand:
+                action, why = "SKIP", "NO_METER at the lateral" if not LAT_KEY_FIELD else "NO_METER with this key"
+            elif not dates:
+                action, why = "SKIP", "METER_HAS_NO_DATE"
+            elif len(dates) > 1:
+                action, why = "SKIP", "AMBIGUOUS: %d meters with different dates" % len(dates)
+            else:
+                new = [m[4] for m in cand if m[4]][0]
+                mid = ",".join(str(m[0]) for m in cand if m[0] is not None)
+                mkey = ",".join(m[3] for m in cand if m[3])
+                cur_d = parse_date(current)
+                if cur_d is not None and cur_d.date() == new.date():
+                    action, why = "SKIP", "already has this date"
+                elif cur_d is not None and not OVERWRITE:
+                    action, why = "SKIP", "already has a different date (OVERWRITE is False)"
+                else:
+                    action = "SET"
+            counts[action + ": " + (why.split(":")[0] if why else "ok")] = counts.get(action + ": " + (why.split(":")[0] if why else "ok"), 0) + 1
+            plan.append([oid, mid, mkey, "" if current is None else current, "" if new is None else new.strftime("%Y-%m-%d"), action, why, new])
+    finally:
+        del cur
+    return plan, counts
+
+
+def seg_dist(px, py, x1, y1, x2, y2):
+    dx, dy = x2 - x1, y2 - y1
+    L2 = dx * dx + dy * dy
+    u = 0.0 if L2 == 0 else max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / L2))
+    return ((px - (x1 + u * dx)) ** 2 + (py - (y1 + u * dy)) ** 2) ** 0.5
+
+
+class SegGrid(object):
+    def __init__(self, size, pad):
+        self.size, self.pad, self.d, self.segs = size, pad, {}, []
+
+    def add(self, owner, pts):
+        for k in range(len(pts) - 1):
+            (x1, y1), (x2, y2) = pts[k], pts[k + 1]
+            self.segs.append((owner, x1, y1, x2, y2))
+            sid = len(self.segs) - 1
+            for cx in range(int((min(x1, x2) - self.pad) // self.size), int((max(x1, x2) + self.pad) // self.size) + 1):
+                for cy in range(int((min(y1, y2) - self.pad) // self.size), int((max(y1, y2) + self.pad) // self.size) + 1):
+                    self.d.setdefault((cx, cy), []).append(sid)
+
+    def near(self, x, y, tol):
+        out = set()
+        for sid in self.d.get((int(x // self.size), int(y // self.size)), ()):
+            o, x1, y1, x2, y2 = self.segs[sid]
+            if seg_dist(x, y, x1, y1, x2, y2) <= tol:
+                out.add(o)
+        return out
+
+
+def read_lines(path, with_date):
+    out = []
+    flds = ["OID@", "SHAPE@"] + ([LAT_DATE_FIELD] if with_date else [])
+    cur = arcpy.da.SearchCursor(path, flds)
+    try:
+        for r in cur:
+            if r[1] is None:
+                continue
+            parts = [[(p.X, p.Y) for p in part if p is not None] for part in r[1]]
+            parts = [p for p in parts if len(p) > 1]
+            if parts:
+                out.append({"oid": r[0], "parts": parts, "p0": parts[0][0], "p1": parts[-1][-1],
+                            "cur": r[2] if with_date else None})
+    finally:
+        del cur
+    return out
+
+
+def plan_chain(lat, meters, grid, cs):
+    """Meter -> its lateral -> the laterals it flows into -> ... -> the lateral that touches the main.
+    Every lateral gets the OLDEST (or NEWEST) date of all sources upstream of it (meters and, optionally, laterals)."""
+    lats = read_lines(lat, True)
+    mains = read_lines(os.path.join(os.path.dirname(lat), MAINS), False)
+    pad = max(TOL, 0.001)
+    lg, mg = SegGrid(max(pad * 4.0, 10.0), pad), SegGrid(max(pad * 4.0, 25.0), pad)
+    for i, L in enumerate(lats):
+        for part in L["parts"]:
+            lg.add(i, part)
+    for i, M in enumerate(mains):
+        for part in M["parts"]:
+            mg.add(i, part)
+    adj = dict((i, set()) for i in range(len(lats)))
+    roots = []
+    own = {}
+    for i, L in enumerate(lats):
+        for p in (L["p0"], L["p1"]):
+            if mg.near(p[0], p[1], TOL) and i not in roots:
+                roots.append(i)
+            for j in lg.near(p[0], p[1], TOL):
+                if j != i:
+                    adj[i].add(j)
+                    adj[j].add(i)
+            cx, cy = int(p[0] // cs), int(p[1] // cs)
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for mi in grid.get((cx + dx, cy + dy), ()):
+                        m = meters[mi]
+                        if (m[1] - p[0]) ** 2 + (m[2] - p[1]) ** 2 <= TOL * TOL and m[4] and (m[0], m[4]) not in own.setdefault(i, []):
+                            own[i].append((m[0], m[4]))
+        if USE_LAT_DATES:
+            d0 = parse_date(L["cur"])
+            if d0 is not None:
+                own.setdefault(i, []).append(("lateral %s" % L["oid"], d0))
+    dist, queue = dict((r, 0) for r in roots), list(roots)
+    while queue:
+        a = queue.pop(0)
+        for b in sorted(adj[a]):
+            if b not in dist:
+                dist[b] = dist[a] + 1
+                queue.append(b)
+    better = (lambda a, b: a < b) if PICK == "OLDEST" else (lambda a, b: a > b)
+    best, srcs = {}, {}
+    for i in sorted(dist, key=lambda k: -dist[k]):
+        cands = list(own.get(i, []))
+        members = set(m[0] for m in cands)
+        for c in adj[i]:
+            if dist.get(c) == dist[i] + 1 and c in best:
+                cands.append((best[c][0], best[c][1]))
+                members |= srcs[c]
+        if cands:
+            pick = cands[0]
+            for c in cands[1:]:
+                if better(c[1], pick[1]):
+                    pick = c
+            best[i] = pick
+            srcs[i] = members
+    plan, counts = [], {}
+    for i, L in enumerate(lats):
+        new, level, action, why = None, dist.get(i), "SKIP", ""
+        if level is None:
+            why = "NOT_CONNECTED_TO_MAIN through laterals"
+        elif i not in best:
+            why = "NO_METER_UPSTREAM"
+        else:
+            new = best[i][1]
+            if WRITE_TO == "LAST_ONLY" and level != 0:
+                why = "not the last lateral (WRITE_TO = LAST_ONLY)"
+            else:
+                action, why = decide(L["cur"], new, "level %d from the main, %s of %d source(s)" % (level, PICK.lower(), len(srcs[i])))
+        key = action + ": " + (why.split(",")[0].split("(")[0].strip() if action == "SKIP" else "ok")
+        counts[key] = counts.get(key, 0) + 1
+        plan.append([L["oid"], "" if i not in best else best[i][0], "" if level is None else "level %d" % level,
+                     "" if L["cur"] is None else L["cur"], "" if new is None else new.strftime("%Y-%m-%d"), action, why, new])
+    counts["lateral lines touching a main (last laterals)"] = len(roots)
+    return plan, counts
+
+
+def main():
+    ds = DATASET or find_dataset()
+    lat, met = os.path.join(GDB, ds, LATERALS), os.path.join(GDB, ds, METERS)
+    out = OUT or os.path.dirname(GDB.rstrip("\\/"))
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    ftype = dict((f.name.upper(), f.type) for f in arcpy.ListFields(lat))
+    if LAT_DATE_FIELD.upper() not in ftype:
+        raise RuntimeError("%s has no field %s" % (LATERALS, LAT_DATE_FIELD))
+    if ftype[LAT_DATE_FIELD.upper()] not in ("Date", "String"):
+        raise RuntimeError("%s must be a Date or Text field." % LAT_DATE_FIELD)
+    # dates from the CSV (key -> date)
+    csv_dates = {}
+    if DATES_CSV:
+        f = open_csv(DATES_CSV, False)
+        try:
+            for r in csv.DictReader(f):
+                row = dict((k.strip().upper(), v) for k, v in r.items() if k)
+                csv_dates[norm(row.get(CSV_KEY_COLUMN.upper()))] = parse_date(row.get(CSV_DATE_COLUMN.upper()))
+        finally:
+            f.close()
+    # meters
+    flds = ["OID@", "SHAPE@XY"] + ([METER_KEY_FIELD] if METER_KEY_FIELD else []) + ([METER_DATE_FIELD] if METER_DATE_FIELD else [])
+    meters, by_key, grid, cs = [], {}, {}, max(TOL * 2.0, 1.0)
+    cur = arcpy.da.SearchCursor(met, flds)
+    try:
+        for r in cur:
+            xy, i = r[1], 2
+            key = norm(r[i]) if METER_KEY_FIELD else None
+            i += 1 if METER_KEY_FIELD else 0
+            d = parse_date(r[i]) if METER_DATE_FIELD else csv_dates.get(key)
+            if xy is None or xy[0] is None:
+                continue
+            meters.append((r[0], xy[0], xy[1], key, d))
+            grid.setdefault((int(xy[0] // cs), int(xy[1] // cs)), []).append(len(meters) - 1)
+            if key:
+                by_key.setdefault(key, []).append(len(meters) - 1)
+    finally:
+        del cur
+    print("%d meters read; %d with a usable date." % (len(meters), sum(1 for m in meters if m[4])))
+    if CHAIN:
+        plan, counts = plan_chain(lat, meters, grid, cs)
+    else:
+        plan, counts = plan_by_meter(lat, meters, grid, cs, by_key, csv_dates)
+    path = os.path.join(out, "Meter_Date_Plan_%s.csv" % stamp)
+    f = open_csv(path, True)
+    try:
+        w = csv.writer(f)
+        w.writerow(["LATERAL_OID", "METER_OID", "METER_KEY", "CURRENT_DATE", "NEW_DATE", "ACTION", "REASON"])
+        for p in plan:
+            w.writerow([str(x) for x in p[:7]])
+    finally:
+        f.close()
+    for k in sorted(counts):
+        print("  %-60s %d" % (k, counts[k]))
+    print("Plan: " + path)
+    todo = dict((p[0], p[7]) for p in plan if p[5] == "SET")
+    if MODE != "APPLY":
+        print("DRY RUN - nothing was edited. %d laterals would be updated. Set MODE = \"APPLY\" to write them." % len(todo))
+        return
+    if not todo:
+        print("Nothing to update.")
+        return
+    if BACKUP:
+        dst = GDB[:-4] + "_BACKUP_" + stamp + ".gdb"
+        print("Backup copy: " + dst)
+        arcpy.Copy_management(GDB, dst)
+    as_date = ftype[LAT_DATE_FIELD.upper()] == "Date"
+    oidf = arcpy.Describe(lat).OIDFieldName
+    ed = arcpy.da.Editor(GDB)
+    ed.startEditing(False, False)
+    ed.startOperation()
+    ok, n = False, 0
+    try:
+        ids = sorted(todo)
+        for i in range(0, len(ids), 500):
+            chunk = ids[i:i + 500]
+            cur = arcpy.da.UpdateCursor(lat, ["OID@", LAT_DATE_FIELD], "%s IN (%s)" % (oidf, ",".join(str(c) for c in chunk)))
+            try:
+                for r in cur:
+                    r[1] = todo[r[0]] if as_date else todo[r[0]].strftime("%Y-%m-%d")
+                    cur.updateRow(r)
+                    n += 1
+            finally:
+                del cur
+        ed.stopOperation()
+        ok = True
+    finally:
+        ed.stopEditing(ok)
+    print("Updated %d laterals. Re-run in DRY_RUN mode to confirm." % n)
+
+
+if __name__ == "__main__":
+    main()
+`;
+
+const pq=s=>'"'+s.replace(/["\\]/g,'')+'"';
+function buildMeterScript(c){
+  if(!/\.gdb$/i.test(c.gdb.replace(/[\\\/]+$/,''))) throw new Error('Enter the full path of the .gdb folder.');
+  if(!c.ldf) throw new Error('Enter the date field on the laterals.');
+  if(!c.mdf&&!c.csv&&!(c.how==='chain'&&c.ul)) throw new Error('Give a date field on the meters, or a dates CSV.');
+  if(c.how==='key'&&!c.lkf) throw new Error('ID matching needs the meter ID field on the laterals.');
+  if(!c.mdf&&c.csv&&c.how!=='key'&&!c.mkf) throw new Error('Using a CSV with location matching needs the meter ID field on the meters.');
+  if(!(c.tol>0)) throw new Error('The distance must be greater than zero.');
+  if(c.how==='chain'&&!c.mains) throw new Error('Chain mode needs the main lines class.');
+  if(c.mode==='APPLY'&&!c.ok) throw new Error('Tick “I read the dry-run plan” to generate an APPLY script.');
+  const v={GDB:raw(c.gdb),DS:pq(c.ds),LAT:pq(c.lat||'Laterals'),MET:pq(c.met||'Meter'),LDF:pq(c.ldf),MDF:pq(c.mdf),LKF:pq(c.how==='key'?c.lkf:''),MKF:pq(c.mkf),
+    CSV:c.csv?raw(c.csv):'""',CKC:pq(c.ckc),CDC:pq(c.cdc),TOL:String(c.tol),OW:c.ow?'True':'False',MODE:'"'+c.mode+'"',BK:c.bk?'True':'False',OUT:c.out?raw(c.out):'""',CHAIN:c.how==='chain'?'True':'False',MAINS:pq(c.mains||'Mains'),PICK:'"'+(c.pick==='NEWEST'?'NEWEST':'OLDEST')+'"',WT:'"'+(c.wt==='LAST_ONLY'?'LAST_ONLY':'ALL')+'"',UL:c.ul?'True':'False'};
+  let s=MTPL; Object.keys(v).forEach(k=>{s=s.split('__'+k+'__').join(v[k]);}); return s;
+}
+function mcfg(){return {gdb:val2('m_gdb'),ds:val2('m_ds'),lat:val2('m_lat'),met:val2('m_met'),ldf:val2('m_ldf'),mdf:val2('m_mdf'),how:g('m_chain').checked?'chain':(g('m_key').checked?'key':'loc'),mains:val2('m_mains'),pick:g('m_pick').value,wt:g('m_wt').value,
+  tol:parseFloat(g('m_tol').value),mkf:val2('m_mkf'),lkf:val2('m_lkf'),csv:val2('m_csv'),ckc:val2('m_ckc'),cdc:val2('m_cdc'),out:val2('m_out'),ow:g('m_ow').checked,ul:g('m_ul').checked,bk:g('m_bk').checked,mode:g('m_mode').value,ok:g('m_ok').checked};}
+function mgen(){
+  g('m_okl').hidden=g('m_mode').value!=='APPLY';
+  try{ g('m_out_t').value=buildMeterScript(mcfg()); g('m_err').textContent=''; g('m_copy').disabled=g('m_dl').disabled=false; }
+  catch(e){ g('m_out_t').value=''; g('m_err').textContent=e.message; g('m_copy').disabled=g('m_dl').disabled=true; }
+}
+document.querySelectorAll('#tab-m input,#tab-m select').forEach(el=>{el.oninput=mgen; el.onchange=mgen;});
+g('m_copy').onclick=async()=>{ const m=g('m_msg'); try{ await navigator.clipboard.writeText(g('m_out_t').value); m.textContent='Copied.'; }catch(e){ g('m_out_t').select(); m.textContent='Press Ctrl+C to copy.'; } };
+g('m_dl').onclick=async()=>{ const m=g('m_msg'); if(!dl){ m.textContent='Downloads are not available in this view; use Copy script.'; return; }
+  try{ await dl.save({filename:'update_lateral_dates.zip',data:zip([{name:'update_lateral_dates.py',data:enc.encode(g('m_out_t').value)}])}); m.textContent='Saved. Unzip it and run the .py.'; }catch(e){ m.textContent=e&&e.code==='declined'?'Download cancelled.':'Could not save ('+((e&&e.code)||'error')+').'; } };
+mgen();
+function tab(n){ ['tab-t','tab-f','tab-m'].forEach((id,i)=>{g(id).hidden=n!==i+1;}); [1,2,3].forEach(i=>g('t'+i).setAttribute('aria-selected',n===i)); }
+g('t1').onclick=()=>tab(1); g('t2').onclick=()=>tab(2); g('t3').onclick=()=>tab(3);
+buildSteps(); gen();
+/* Standalone page: use the browser's normal download when the Claude viewer capability is absent. */
+const browserSave={ async save({filename,data}){
+  const a=document.createElement('a'), u=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));
+  a.href=u; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); return 'saved'; } };
+(async()=>{ try{ dl=(typeof claude!=='undefined')?await claude.use('downloads'):null; }catch(e){ dl=null; } if(!dl) dl=browserSave; render(); })();
+
+/* ===== Polish: theme, toasts, remembered fields, deep links, table tools ===== */
+(function(){
+  const root=document.documentElement;
+  const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}},del(k){try{localStorage.removeItem(k);}catch(e){}}};
+  const prefDark=()=>!!(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const isDark=()=>root.getAttribute('data-theme')==='dark'||(!root.hasAttribute('data-theme')&&prefDark());
+  const tbtn=document.getElementById('theme');
+  const paint=()=>{ tbtn.textContent=isDark()?'☀️ Light':'🌙 Dark'; };
+  const st=store.get('gnt-theme'); if(st) root.setAttribute('data-theme',st); paint();
+  tbtn.onclick=()=>{ const n=isDark()?'light':'dark'; root.setAttribute('data-theme',n); store.set('gnt-theme',n); paint(); };
+
+  const host=document.createElement('div'); host.id='toasts'; host.setAttribute('aria-live','polite'); document.body.appendChild(host);
+  function toast(t,kind){ if(!t) return; const d=document.createElement('div'); d.className='toast '+(kind||''); d.textContent=t; host.appendChild(d);
+    requestAnimationFrame(()=>d.classList.add('in')); setTimeout(()=>{ d.classList.remove('in'); setTimeout(()=>d.remove(),300); },3800); }
+  ['gmsg','m_msg','dlmsg','msg'].forEach(id=>{ const el=document.getElementById(id); if(!el) return;
+    new MutationObserver(()=>{ if(el.textContent) toast(el.textContent.slice(0,170), el.classList.contains('err')?'bad':''); }).observe(el,{childList:true,characterData:true,subtree:true}); });
+
+  const KEY='gnt-form-v1'; let data={}; try{ data=JSON.parse(store.get(KEY)||'{}'); }catch(e){}
+  const fields=[...document.querySelectorAll('#tab-t input,#tab-t select,#tab-m input,#tab-m select')].filter(el=>el.id&&el.type!=='file');
+  fields.forEach(el=>{ if(!(el.id in data)) return; if(el.type==='checkbox'||el.type==='radio') el.checked=!!data[el.id]; else el.value=data[el.id]; });
+  const ok=document.getElementById('m_ok'); if(ok) ok.checked=false;
+  const mode=document.getElementById('m_mode'); if(mode) mode.value='DRY_RUN';
+  fields.forEach(el=>el.addEventListener('change',()=>{
+    if(el.type==='radio') fields.filter(f=>f.name===el.name).forEach(f=>{data[f.id]=f.checked;});
+    else data[el.id]=(el.type==='checkbox')?el.checked:el.value;
+    store.set(KEY,JSON.stringify(data)); }));
+  try{ gen(); mgen(); }catch(e){}
+  document.getElementById('resetform').onclick=e=>{ e.preventDefault(); store.del(KEY); toast('Saved fields cleared. Reloading…'); setTimeout(()=>location.reload(),600); };
+
+  const names={1:'launcher',2:'findings',3:'meter-dates'}, nums={launcher:1,findings:2,'meter-dates':3};
+  const baseTab=tab;
+  tab=function(n){ baseTab(n); store.set('gnt-tab',String(n)); try{ history.replaceState(null,'','#'+names[n]); }catch(e){} };
+  [1,2,3].forEach(i=>{ document.getElementById('t'+i).onclick=()=>tab(i); });
+  document.addEventListener('keydown',e=>{ if(e.altKey&&nums[names[+e.key]]){ e.preventDefault(); tab(+e.key); } });
+  tab(nums[(location.hash||'').slice(1)]||parseInt(store.get('gnt-tab'),10)||1);
+
+  new MutationObserver(()=>{ document.querySelectorAll('#stats .stat b').forEach(b=>{
+    const n=parseInt(b.textContent,10); if(isNaN(n)||b.dataset.v===String(n)) return; b.dataset.v=String(n);
+    const t0=performance.now(); (function s(t){ const k=Math.min(1,(t-t0)/500); b.textContent=Math.round(n*(1-Math.pow(1-k,3))); if(k<1) requestAnimationFrame(s); })(t0); }); })
+    .observe(document.getElementById('stats'),{childList:true});
+
+  const tbody=document.getElementById('tb'), ts=document.getElementById('tsearch');
+  const filt=()=>{ const q=ts.value.toLowerCase(); [...tbody.children].forEach(r=>{ r.hidden=!!q&&!r.textContent.toLowerCase().includes(q); }); };
+  ts.oninput=filt; new MutationObserver(filt).observe(tbody,{childList:true});
+  document.querySelectorAll('.tw th').forEach((th,i)=>{ let asc=true; th.style.cursor='pointer'; th.title='Click to sort';
+    th.onclick=()=>{ const rows=[...tbody.children]; rows.sort((a,b)=>{ const x=a.children[i].textContent,y=b.children[i].textContent,nx=parseFloat(x),ny=parseFloat(y);
+      const c=(!isNaN(nx)&&!isNaN(ny))?nx-ny:x.localeCompare(y); return asc?c:-c; }); asc=!asc; rows.forEach(r=>tbody.appendChild(r)); }; });
+
+  ['gout','m_out_t'].forEach(id=>{ const t=document.getElementById(id); if(!t) return; const c=document.createElement('div'); c.className='mut cap'; t.after(c);
+    setInterval(()=>{ const v=t.value; c.textContent=v?(v.split('\n').length-1)+' lines · '+v.length.toLocaleString()+' characters':''; },600); });
+})();
+
+/* ===== Admin sign-in gate (convenience only: runs in this browser, it is not server security) ===== */
+(function(){
+  const q=s=>document.querySelector(s);
+  const hero=q('#hero'), app=q('#app'), form=q('#signin'), msg=q('#si_msg'), KEY='gnt-admin-v1', SK='gnt-auth';
+  const te=new TextEncoder(), hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  let rec=null; try{ rec=JSON.parse(localStorage.getItem(KEY)||'null'); }catch(e){}
+  let fails=0, lockUntil=0;
+  async function hashPw(pw,salt){
+    try{ const k=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveBits']);
+      return 'p'+hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:te.encode(salt),iterations:120000,hash:'SHA-256'},k,256)); }catch(e){}
+    let h=2166136261; const s=salt+pw; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return 'f'+(h>>>0).toString(16);
+  }
+  const rnd=()=>{ try{ return hex(crypto.getRandomValues(new Uint8Array(12))); }catch(e){ return Math.random().toString(36).slice(2)+Date.now().toString(36); } };
+  function lockUI(){
+    const first=!rec; q('#si_title').textContent=first?'Set up admin access (first use on this browser)':'Admin sign-in';
+    q('#si_l2').hidden=!first; q('#si_go').textContent=first?'Create password':'Sign in';
+    q('#si_pw').setAttribute('autocomplete',first?'new-password':'current-password');
+  }
+  function show(on){ app.hidden=!on; hero.classList.toggle('compact',on); q('#signout').hidden=!on; if(on){ form.hidden=true; window.scrollTo(0,0); } }
+  function unlock(){ try{ sessionStorage.setItem(SK,'1'); }catch(e){} q('#si_pw').value=''; q('#si_pw2').value=''; msg.textContent=''; show(true); }
+  q('#signbtn').onclick=()=>{ lockUI(); form.hidden=!form.hidden; if(!form.hidden) q('#si_pw').focus(); };
+  q('#si_cancel').onclick=()=>{ form.hidden=true; msg.textContent=''; };
+  q('#signout').onclick=()=>{ try{ sessionStorage.removeItem(SK); }catch(e){} show(false); form.hidden=true; };
+  form.onsubmit=async e=>{
+    e.preventDefault(); msg.textContent='';
+    if(Date.now()<lockUntil){ msg.textContent='Too many attempts. Wait a minute and try again.'; return; }
+    if(q('#si_name').value.trim().toUpperCase()!=='ISTIYAQUE'){ if(++fails>=5){ lockUntil=Date.now()+60000; fails=0; } msg.textContent='Unknown admin name.'; return; }
+    const pw=q('#si_pw').value;
+    if(!rec){
+      if(pw.length<8){ msg.textContent='Use at least 8 characters.'; return; }
+      if(pw!==q('#si_pw2').value){ msg.textContent='The two passwords differ.'; return; }
+      const salt=rnd(); rec={salt,hash:await hashPw(pw,salt)};
+      try{ localStorage.setItem(KEY,JSON.stringify(rec)); }catch(e){}
+      unlock();
+    }else if(await hashPw(pw,rec.salt)===rec.hash){ fails=0; unlock(); }
+    else{ if(++fails>=5){ lockUntil=Date.now()+60000; fails=0; } msg.textContent='Wrong password.'; q('#si_pw').select(); }
+  };
+  let ok=false; try{ ok=sessionStorage.getItem(SK)==='1'; }catch(e){}
+  show(ok);
+})();
+</script>
+</body>
+</html>
